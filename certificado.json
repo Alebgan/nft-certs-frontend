@@ -1,0 +1,13 @@
+{
+  "name": "Certificado CCNA - Juan Pérez García",
+  "description": "Certificado de finalización del curso CCNA: Redes Empresariales emitido por Cisco Networking Academy",
+  "image": "ipfs://bafkreicoivkowbankb5jc3mc53hfhmdbiuein35fkjn6ffnino4rvjddmq",
+  "attributes": [
+    { "trait_type": "Estudiante", "value": "Juan Pérez García" },
+    { "trait_type": "Matrícula", "value": "21030045" },
+    { "trait_type": "Curso", "value": "CCNA: Redes Empresariales" },
+    { "trait_type": "Institución", "value": "Cisco Networking Academy" },
+    { "trait_type": "Fecha", "value": "Mayo 2026" },
+    { "trait_type": "Calificación", "value": "92/100" }
+  ]
+}
