@@ -269,9 +269,9 @@ export class PerfilEstudianteComponent implements OnInit {
   }
  
   ipfsAHttp(uri: string): string {
-    if (uri.startsWith('ipfs://')) return uri.replace('ipfs://', 'https://ipfs.io/ipfs/');
-    if (uri.startsWith('bafk') || uri.startsWith('Qm')) return 'https://ipfs.io/ipfs/' + uri;
-    return uri;
+  if (uri.startsWith('ipfs://')) return uri.replace('ipfs://', 'https://gateway.pinata.cloud/ipfs/');
+  if (uri.startsWith('bafk') || uri.startsWith('Qm')) return 'https://gateway.pinata.cloud/ipfs/' + uri;
+  return uri;
   }
  
   abrirMetadatos(uri: string) {
