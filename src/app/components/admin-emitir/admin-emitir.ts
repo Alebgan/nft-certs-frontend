@@ -12,7 +12,7 @@ import { ActivatedRoute } from '@angular/router';
   imports: [FormsModule],
   template: `
     <div class="card">
-      <h2>🏫 Panel de Institución</h2>
+      <h2> Panel de Institución</h2>
       <p class="subtitulo">Emite un certificado NFT — los datos se suben a IPFS automáticamente</p>
 
       <!-- Datos del estudiante -->
@@ -45,6 +45,12 @@ import { ActivatedRoute } from '@angular/router';
           <div>
             <label>Curso / Certificación</label>
             <input type="text" [(ngModel)]="form.curso" placeholder="CCNA: Redes Empresariales"/>
+          </div>
+          <div>
+            <label>Fecha de expiración (opcional)</label>
+            <input type="date" [(ngModel)]="form.fechaExpiracion" 
+            placeholder="Deja vacío si nunca expira"/>
+            <small>Si dejas vacío, el certificado nunca expirará</small>
           </div>
           <div>
             <label>Institución emisora</label>
@@ -83,7 +89,7 @@ import { ActivatedRoute } from '@angular/router';
         @if (cargando()) {
           ⏳ {{ pasoActual() }}
         } @else {
-          🎓 Emitir Certificado NFT
+           Emitir Certificado NFT
         }
       </button>
 
@@ -103,7 +109,7 @@ import { ActivatedRoute } from '@angular/router';
     </div>
   `,
   styles: [`
-    .card { background: #1a1a2e; border: 1px solid #16213e; border-radius: 12px; padding: 24px; max-width: 680px; margin: 0 auto; color: #e0e0e0; }
+    .card { background: #11192b; border: 1px solid #16213e; border-radius: 12px; padding: 24px; max-width: 680px; margin: 0 auto; color: #e0e0e0; }
     h2 { margin: 0 0 4px; font-size: 1.3rem; }
     .subtitulo { color: #888; font-size: 0.85rem; margin: 0 0 20px; }
     .seccion { margin-bottom: 20px; }
@@ -129,7 +135,7 @@ export class AdminEmitirComponent implements OnInit{
 
   form = {
     nombre: '', matricula: '', wallet: '', correo: '',
-    curso: '', institucion: '', fecha: '', calificacion: ''
+    curso: '', institucion: '', fecha: '', calificacion: '', fechaExpiracion: ''
   };
 
   imagenArchivo  = signal<File | null>(null);
@@ -184,7 +190,8 @@ export class AdminEmitirComponent implements OnInit{
           { trait_type: 'Matrícula',    value: this.form.matricula },
           { trait_type: 'Curso',        value: this.form.curso },
           { trait_type: 'Institución',  value: this.form.institucion },
-          { trait_type: 'Fecha',        value: this.form.fecha },
+          { trait_type: 'Fecha Emisión',        value: this.form.fecha },
+          { trait_type: 'Fecha Expiración', value: this.form.fechaExpiracion || 'Nunca' },
           { trait_type: 'Calificación', value: this.form.calificacion || 'Aprobado' }
         ]
       };
@@ -192,11 +199,23 @@ export class AdminEmitirComponent implements OnInit{
 
       // Paso 3: mintear el NFT
       this.pasoActual.set('Esperando confirmación en MetaMask...');
-      const tokenId = await this.web3.mintCertificate(this.form.wallet, tokenURI);
+      let timestamp = 0;
+      if (this.form.fechaExpiracion) {
+        timestamp = Math.floor(new Date(this.form.fechaExpiracion).getTime() / 1000);
+      }
+      
+      console.log('=== DEPURACIÓN DE FECHAS ===');
+      console.log('Fecha de emisión (form.fecha):', this.form.fecha);
+      console.log('Fecha de expiración (form.fechaExpiracion):', this.form.fechaExpiracion);
+      console.log('Timestamp de expiración enviado al contrato:', timestamp);
+      console.log('Timestamp actual (ahora):', Math.floor(Date.now() / 1000));
+      console.log('========================');
+      
+      const tokenId = await this.web3.mintCertificate(this.form.wallet, tokenURI, timestamp);
       this.tokenIdEmitido.set(tokenId);
 
       // Limpiar formulario
-      this.form = { nombre: '', matricula: '', wallet: '', correo: '', curso: '', institucion: '', fecha: '', calificacion: '' };
+      this.form = { nombre: '', matricula: '', wallet: '', correo: '', curso: '', institucion: '', fecha: '', calificacion: '', fechaExpiracion: '' };
       this.imagenArchivo.set(null);
       this.imagenPreview.set('');
 

@@ -41,7 +41,7 @@ import { Web3Service } from '../services/web3.service';
         [disabled]="web3.cargando() || !walletEgresado || !tokenURI"
       >
         @if (web3.cargando()) {
-          ⏳ Esperando confirmación en Sepolia...
+           Esperando confirmación en Sepolia...
         } @else {
           Emitir NFT
         }

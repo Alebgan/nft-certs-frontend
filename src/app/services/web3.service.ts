@@ -9,24 +9,21 @@ import { ethers } from 'ethers';
 // Copia aquí el ABI completo que genera Hardhat en:
 // artifacts/contracts/CertificadoNFT.sol/CertificadoNFT.json
 const CERTIFICADO_ABI = [
-  // Mint: emitir un NFT a un egresado
-  "function mintCertificate(address to, string memory tokenURI) public returns (uint256)",
-  // Consultar propietario de un token
+  "function mintCertificate(address to, string memory tokenURI, uint256 fechaExpiracion) public returns (uint256)",
   "function ownerOf(uint256 tokenId) public view returns (address)",
-  // Consultar cuántos NFTs tiene una wallet
   "function balanceOf(address owner) public view returns (uint256)",
-  // Consultar el URI de metadatos de un token
   "function tokenURI(uint256 tokenId) public view returns (string)",
-
-  "function totalEmitidos() public view returns (uint256)",  // ← agregar
-  // Evento que emite el contrato al mintear (para escuchar)
+  "function totalEmitidos() public view returns (uint256)",
+  "function esCertificadoValido(uint256 tokenId) public view returns (bool)",
+  "function obtenerInfoCertificado(uint256 tokenId) public view returns (bool, bool, uint256, address)",
+  "function revocarCertificado(uint256 tokenId, string memory razon) public",
   "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)"
 ];
  
 // ── Dirección del contrato desplegado en Sepolia ───────────────
 // Después de correr: npx hardhat run scripts/deploy.ts --network sepolia
 // pega aquí la dirección que aparece en la consola
-const DIRECCION_CONTRATO = "0x9e47fABEd8c025451BffBa9D40f45dc733415355"; // ← CAMBIAR
+const DIRECCION_CONTRATO = "0x21872663ad753f6047593b37Aeadf7E8C0d3C61f"; // ← CAMBIAR
  
 @Injectable({
   providedIn: 'root'
@@ -80,12 +77,12 @@ export class Web3Service {
   //   tokenURI: URL de IPFS con los metadatos (ej. ipfs://QmHash...)
   // Retorna: el Token ID asignado
   // ─────────────────────────────────────────────────────────────
-  async mintCertificate(walletEgresado: string, tokenURI: string): Promise<number> {
+    async mintCertificate(walletEgresado: string, tokenURI: string, fechaExpiracion: number = 0): Promise<number> {
     this.cargando.set(true);
     this.error.set(null);
     try {
       // Llama la función del smart contract — MetaMask pedirá confirmación
-      const tx = await this.contract.mintCertificate(walletEgresado, tokenURI);
+      const tx = await this.contract.mintCertificate(walletEgresado, tokenURI, fechaExpiracion);
       // Esperar a que la transacción sea minada en Sepolia
       const receipt = await tx.wait();
       // El evento Transfer contiene el tokenId asignado
@@ -161,6 +158,53 @@ export class Web3Service {
       return await this.contract.ownerOf(tokenId);
     } catch {
       return '';
+    }
+  }
+
+  async esCertificadoValido(tokenId: number): Promise<boolean> {
+    try {
+      return await this.contract.esCertificadoValido(tokenId);
+    } catch {
+      return false;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Obtener info completa: validez, revocación, expiración, emisor
+  // ─────────────────────────────────────────────────────────
+  async obtenerInfoCertificado(tokenId: number): Promise<{
+    valido: boolean;
+    revocado: boolean;
+    fechaExpiracion: number;
+    emisor: string;
+  }> {
+    try {
+      const info = await this.contract.obtenerInfoCertificado(tokenId);
+      return {
+        valido: info[0],
+        revocado: info[1],
+        fechaExpiracion: Number(info[2]),
+        emisor: info[3]
+      };
+    } catch {
+      return { valido: false, revocado: false, fechaExpiracion: 0, emisor: '' };
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Revocar un certificado (solo owner)
+  // ─────────────────────────────────────────────────────────
+  async revocarCertificado(tokenId: number, razon: string): Promise<void> {
+    this.cargando.set(true);
+    this.error.set(null);
+    try {
+      const tx = await this.contract.revocarCertificado(tokenId, razon);
+      await tx.wait();
+    } catch (err: any) {
+      this.error.set(err.reason || "Error al revocar el certificado");
+      throw err;
+    } finally {
+      this.cargando.set(false);
     }
   }
 }
