@@ -195,7 +195,7 @@ export class PerfilEstudianteComponent implements OnInit {
  
   async generarQR() {
     try {
-      const walletUrl = `http://localhost:4200?wallet=${this.web3.account()}`;
+      const walletUrl = `https://nft-certs-frontend.vercel.app?wallet=${this.web3.account()}`;
       const url = await QRCode.toDataURL(walletUrl, {
         width: 140,
         margin: 1,

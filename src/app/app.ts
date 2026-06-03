@@ -1,15 +1,17 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, OnInit } from '@angular/core';
 import { Web3Service } from './services/web3.service';
 import { VerificarNftComponent } from './components/verificar-nft';
 import { AdminEmitirComponent } from './components/admin-emitir/admin-emitir';
 import { PerfilEstudianteComponent } from './components/perfil-estudiante/perfil-estudiante';
+import { VerificacionPublicaComponent } from './components/verificacion-publica/verificacion-publica';
+import { ActivatedRoute } from '@angular/router';
 
 type Seccion = 'emitir' | 'verificar' | 'perfil';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [VerificarNftComponent, AdminEmitirComponent, PerfilEstudianteComponent],
+  imports: [VerificarNftComponent, AdminEmitirComponent, PerfilEstudianteComponent, VerificacionPublicaComponent],
   template: `
     <!-- HEADER -->
     <header class="header">
@@ -76,14 +78,18 @@ type Seccion = 'emitir' | 'verificar' | 'perfil';
 
       </div>
     } @else {
-      <div class="sin-conectar">
-        <div class="sin-conectar-box">
-          <h2>Bienvenido</h2>
-          <p>Conecta tu wallet MetaMask para comenzar</p>
-          <small>Asegúrate de estar en la red <strong>Sepolia Testnet</strong></small>
-          <button class="btn-connect-large" (click)="web3.connectWallet()">Conectar MetaMask</button>
+      @if (tieneDatosPublicos()) {
+        <app-verificacion-publica />
+      } @else {
+        <div class="sin-conectar">
+          <div class="sin-conectar-box">
+            <h2>Bienvenido</h2>
+            <p>Conecta tu wallet MetaMask para comenzar</p>
+            <small>Asegúrate de estar en la red <strong>Sepolia Testnet</strong></small>
+            <button class="btn-connect-large" (click)="web3.connectWallet()">Conectar MetaMask</button>
+          </div>
         </div>
-      </div>
+      }
     }
 
     <!-- FOOTER -->
@@ -276,9 +282,11 @@ type Seccion = 'emitir' | 'verificar' | 'perfil';
     .footer a:hover { text-decoration: underline; }
   `]
 })
-export class App {
+export class App implements OnInit{
   public web3 = inject(Web3Service);
   public seccion = signal<Seccion>('perfil');
+  public tieneDatosPublicos = signal<boolean>(false);
+
 
   acortarWallet(wallet: string): string {
     return wallet.slice(0, 6) + '...' + wallet.slice(-4);
@@ -288,4 +296,10 @@ export class App {
     this.web3.account.set(null);
     this.seccion.set('emitir');
   }
+  private activatedRoute = inject(ActivatedRoute);
+    ngOnInit() {
+      this.activatedRoute.queryParams.subscribe(params => {
+        this.tieneDatosPublicos.set(!!params['wallet']);
+      });
+     }
 }
