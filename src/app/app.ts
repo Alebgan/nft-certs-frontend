@@ -1,17 +1,20 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Web3Service } from './services/web3.service';
 import { VerificarNftComponent } from './components/verificar-nft';
 import { AdminEmitirComponent } from './components/admin-emitir/admin-emitir';
 import { PerfilEstudianteComponent } from './components/perfil-estudiante/perfil-estudiante';
 import { VerificacionPublicaComponent } from './components/verificacion-publica/verificacion-publica';
+import { TiendaCursosComponent } from './components/tienda-cursos/tienda-cursos';
 import { ActivatedRoute } from '@angular/router';
 
-type Seccion = 'emitir' | 'verificar' | 'perfil';
+type Seccion = 'emitir' | 'verificar' | 'perfil'| 'tienda'| 'ganancias';
+
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [VerificarNftComponent, AdminEmitirComponent, PerfilEstudianteComponent, VerificacionPublicaComponent],
+  imports: [FormsModule,TiendaCursosComponent,VerificarNftComponent, AdminEmitirComponent, PerfilEstudianteComponent, VerificacionPublicaComponent],
   template: `
     <!-- HEADER -->
     <header class="header">
@@ -64,6 +67,23 @@ type Seccion = 'emitir' | 'verificar' | 'perfil';
                   <span class="icon"></span>
                   <span>Perfil Estudiante</span>
                 </button>
+                <button 
+                   class="nav-item" 
+                   [class.activo]="seccion() === 'tienda'"
+                   (click)="seccion.set('tienda')">
+                   <span class="icon"></span>
+                   <span>Tienda de Cursos</span>
+                   </button>
+                   @if (web3.esOwner()) {
+                     <div class="sidebar-spacer"></div>
+                     <button 
+                       class="nav-item nav-ganancias" 
+                       [class.activo]="seccion() === 'ganancias'"
+                       (click)="seccion.set('ganancias'); cargarGanancias()">
+                       <span class="icon">💰</span>
+                       <span>Ganancias</span>
+                       </button>
+                    }
               
             </nav>
           </aside>
@@ -74,6 +94,53 @@ type Seccion = 'emitir' | 'verificar' | 'perfil';
           @if (seccion() === 'emitir' && web3.esOwner()) { <app-admin-emitir /> }
           @if (seccion() === 'verificar') { <app-verificar-nft /> }
           @if (seccion() === 'perfil') { <app-perfil-estudiante /> }
+          @if (seccion() === 'tienda') { <app-tienda-cursos /> }
+          @if (seccion() === 'ganancias' && web3.esOwner()) {
+           <div class="panel-ganancias">
+             <h2> Ganancias Acumuladas</h2>
+             <p class="subtitulo">ETH recibido por compra de cursos en el contrato</p>
+
+             <div class="ganancia-box">
+              
+                <p class="ganancia-valor">⟠ {{ gananciasETH() }} ETH</p>
+                <p class="ganancia-usd">ganancias en ETH</p>
+             </div>
+             <div>
+                <p class="ganancia-valor tak">🪙 {{ gananciasTAK() }} TAK</p>
+                <p class="ganancia-usd">ganancias en TAK</p>
+                <p class="ganancia-usd">disponible para retirar</p>
+             </div>
+             
+
+            <div class="form-grupo">
+              <label>Cantidad a retirar (ETH)</label>
+              <input 
+                type="number" 
+                step="0.001"
+                [(ngModel)]="cantidadRetirarETH"
+                placeholder="Ej: 0.01"
+                class="input"
+              />
+            </div>
+
+            <button class="btn-retirar" (click)="retirarETH()" [disabled]="retirando()">
+              @if (retirando()) { ⏳ Retirando... } @else {  Retirar a mi wallet }
+            </button>
+            <div class="form-grupo" style="margin-top:12px">
+                  <label>Retirar TAK</label>
+                  <input type="number" step="1" [(ngModel)]="cantidadRetirarTAK" placeholder="Ej: 10" class="input"/>
+            </div>
+            <button class="btn-retirar tak-btn" (click)="retirarTAK()" [disabled]="retirando()">
+              @if (retirando()) { ⏳ } @else { 🪙 Retirar TAK }
+            </button>
+
+            @if (mensajeGanancias()) {
+              <div class="mensaje" [class]="tipoMensajeGanancias()">
+                {{ mensajeGanancias() }}
+              </div>
+            }
+           </div>
+          }
         </main>
 
       </div>
@@ -189,9 +256,11 @@ type Seccion = 'emitir' | 'verificar' | 'perfil';
       top: 80px;
       min-height: calc(100vh - 80px);
       overflow-y: auto;
+      display: flex;          
+      flex-direction: column;
     }
 
-    .sidebar-nav { display: flex; flex-direction: column; }
+    .sidebar-nav { display: flex; flex-direction: column; flex:1;}
 
     .nav-item {
       display: flex;
@@ -280,12 +349,110 @@ type Seccion = 'emitir' | 'verificar' | 'perfil';
     .footer a { color: #4a90e2; text-decoration: none; }
 
     .footer a:hover { text-decoration: underline; }
+
+ .sidebar-spacer {
+   flex: 1;
+   min-height: 40px;
+ }
+
+ .nav-ganancias {
+   border-top: 1px solid #2d3e52;
+   color: #f0a500 !important;
+ }
+
+ .nav-ganancias.activo {
+   background: rgba(240, 165, 0, 0.15) !important;
+   color: #f0a500 !important;
+   border-left-color: #f0a500 !important;
+ }
+
+  /* Panel ganancias */
+ .panel-ganancias {
+   background: linear-gradient(135deg, #16202e 0%, #1a2537 100%);
+   border: 1px solid #2d3e52;
+   border-radius: 12px;
+   padding: 24px;
+   max-width: 480px;
+   color: #e0e0e0;
+ }
+
+ .panel-ganancias h2 { color: #fff; margin-bottom: 6px; }
+ .panel-ganancias .subtitulo { color: #8fa3c0; font-size: 0.85rem; margin-bottom: 24px; }
+
+ .ganancia-box {
+   background: rgba(240, 165, 0, 0.08);
+   border: 1px solid rgba(240, 165, 0, 0.3);
+   border-radius: 10px;
+   padding: 24px;
+   text-align: center;
+   margin-bottom: 24px;
+ }
+
+ .ganancia-valor {
+   font-size: 2rem;
+   font-weight: 700;
+   color: #f0a500;
+   margin: 0 0 6px;
+ }
+
+ .ganancia-usd {
+   color: #8fa3c0;
+   font-size: 0.85rem;
+   margin: 0;
+ }
+
+ .form-grupo { margin-bottom: 16px; }
+ .form-grupo label { display: block; font-size: 0.82rem; color: #8fa3c0; margin-bottom: 6px; }
+ .input {
+   width: 100%;
+   padding: 11px 14px;
+   background: #16202e;
+   border: 1px solid #2d3e52;
+   border-radius: 8px;
+   color: #fff;
+   font-size: 0.9rem;
+   box-sizing: border-box;
+ }
+ .input:focus { outline: none; border-color: #f0a500; }
+
+ .btn-retirar {
+   width: 100%;
+   padding: 12px;
+   background: linear-gradient(135deg, #f0a500 0%, #c8860a 100%);
+   color: #fff;
+   border: none;
+   border-radius: 8px;
+   cursor: pointer;
+   font-weight: 600;
+   font-size: 1rem;
+   transition: all 0.3s;
+ }
+ .btn-retirar:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(240,165,0,0.3); }
+ .btn-retirar:disabled { background: #4a5568; cursor: not-allowed; }
+
+ .mensaje { padding: 12px; border-radius: 8px; margin-top: 16px; text-align: center; font-weight: 500; font-size: 0.9rem; }
+ .mensaje.exito { background: rgba(39,174,96,0.1); color: #27ae60; border: 1px solid #27ae60; }
+ .mensaje.error { background: rgba(231,76,60,0.1); color: #e74c3c; border: 1px solid #e74c3c; }  
   `]
 })
 export class App implements OnInit{
   public web3 = inject(Web3Service);
   public seccion = signal<Seccion>('perfil');
   public tieneDatosPublicos = signal<boolean>(false);
+  private mostrarMensajeGanancias(texto: string, tipo: string) {
+  this.mensajeGanancias.set(texto);
+  this.tipoMensajeGanancias.set(tipo);
+  setTimeout(() => this.mensajeGanancias.set(''), 4000);
+ }
+
+  gananciasETH = signal<string>('0');
+  gananciasTAK = signal<string>('0');
+  cargandoGanancias = signal<boolean>(false);
+  retirando = signal<boolean>(false);
+  cantidadRetirarETH = '';
+  cantidadRetirarTAK = '';
+  mensajeGanancias = signal<string>('');
+  tipoMensajeGanancias = signal<string>('');
 
 
   acortarWallet(wallet: string): string {
@@ -301,5 +468,44 @@ export class App implements OnInit{
       this.activatedRoute.queryParams.subscribe(params => {
         this.tieneDatosPublicos.set(!!params['wallet']);
       });
-     }
+    }
+
+   async cargarGanancias() {
+  this.cargandoGanancias.set(true);
+  try {
+    this.gananciasETH.set(await this.web3.verGananciasETH());
+    this.gananciasTAK.set(await this.web3.verGananciasTAK());
+  } finally {
+    this.cargandoGanancias.set(false);
+  }
+}
+async retirarETH() {
+  if (!this.cantidadRetirarETH) return;
+  this.retirando.set(true);
+  try {
+    await this.web3.retirarGananciasETH(this.cantidadRetirarETH.toString());
+    this.mostrarMensajeGanancias('✅ ETH retirado exitosamente', 'exito');
+    this.cantidadRetirarETH = '';
+    await this.cargarGanancias();
+  } catch (err: any) {
+    this.mostrarMensajeGanancias(err.reason || err.message || 'Error', 'error');
+  } finally {
+    this.retirando.set(false);
+  }
+}
+
+async retirarTAK() {
+  if (!this.cantidadRetirarTAK) return;
+  this.retirando.set(true);
+  try {
+    await this.web3.retirarGananciasTAK(this.cantidadRetirarTAK.toString());
+    this.mostrarMensajeGanancias('✅ TAK retirado exitosamente', 'exito');
+    this.cantidadRetirarTAK = '';
+    await this.cargarGanancias();
+  } catch (err: any) {
+    this.mostrarMensajeGanancias(err.reason || err.message || 'Error', 'error');
+  } finally {
+    this.retirando.set(false);
+  }
+}  
 }

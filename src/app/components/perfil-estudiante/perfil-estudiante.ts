@@ -42,7 +42,7 @@ interface Certificado {
               </button>
               <p class="subtitulo"></p>
               <small> Para ver tus Nfts en wallet necesitaras importarlo con el ID y el contrato</small>
-              <small> Contrato: 0x21872663ad753f6047593b37Aeadf7E8C0d3C61f</small> 
+              <small> Contrato: 0xC1197b5162202E183EaA50B6651E7f043485465b</small> 
             </div>
           </div>
         </div>
@@ -219,58 +219,70 @@ export class PerfilEstudianteComponent implements OnInit {
   }
  
   async buscar() {
-    this.cargando.set(true);
-    this.error.set('');
-    this.certificados.set([]);
-    this.buscado.set(false);
- 
-    try {
-      this.walletMostrada.set(this.walletBuscar.slice(0, 6) + '...' + this.walletBuscar.slice(-4));
-      const certs: Certificado[] = [];
-      const totalEmitidos = await this.web3.totalEmitidos();
- 
-      for (let i = 1; i <= totalEmitidos; i++) {
-        try {
-          const dueno = await this.web3.ownerOf(i);
-          if (dueno.toLowerCase() === this.walletBuscar.toLowerCase()) {
-            const uri = await this.web3.obtenerMetadatos(i);
-            const meta = await this.fetchMetadatos(uri);
-            certs.push({ tokenId: i, tokenURI: uri, ...meta });
-          }
-        } catch { continue; }
-      }
- 
-      this.certificados.set(certs);
-      this.buscado.set(true);
-    } catch (err: any) {
-      this.error.set('Error al buscar certificados. Verifica la wallet.');
-    } finally {
-      this.cargando.set(false);
+  this.cargando.set(true);
+  this.error.set('');
+  this.certificados.set([]);
+  this.buscado.set(false);
+
+  try {
+    this.walletMostrada.set(this.walletBuscar.slice(0, 6) + '...' + this.walletBuscar.slice(-4));
+    const certs: Certificado[] = [];
+    const totalEmitidos = await this.web3.totalEmitidos();
+
+    for (let i = 1; i <= totalEmitidos; i++) {
+      try {
+        const dueno = await this.web3.ownerOf(i);
+        if (dueno.toLowerCase() !== this.walletBuscar.toLowerCase()) continue;
+
+        const uri = await this.web3.obtenerMetadatos(i);
+
+        // ✅ Saltar NFTs de compra de curso — no son certificados reales
+        if (!uri || uri.startsWith('ipfs://curso')) continue;
+
+        const meta = await this.fetchMetadatos(uri);
+        certs.push({ tokenId: i, tokenURI: uri, ...meta });
+      } catch { continue; }
     }
+
+    this.certificados.set(certs);
+    this.buscado.set(true);
+  } catch (err: any) {
+    this.error.set('Error al buscar certificados. Verifica la wallet.');
+  } finally {
+    this.cargando.set(false);
   }
+}
  
   async fetchMetadatos(uri: string): Promise<Omit<Certificado, 'tokenId' | 'tokenURI'>> {
-    try {
-      const url = this.ipfsAHttp(uri);
-      const res = await fetch(url);
-      const data = await res.json();
-      const attr = (key: string) => data.attributes?.find((a: any) => a.trait_type === key)?.value || '';
-      return {
-        nombre:       attr('Estudiante'),
-        curso:        attr('Curso') || data.name || '',
-        institucion:  attr('Institución'),
-        fecha:        attr('Fecha Emisión'),
-        calificacion: attr('Calificación'),
-        imagen:       data.image || ''
-      };
-    } catch {
-      return { nombre: '', curso: '', institucion: '', fecha: '', calificacion: '', imagen: '' };
-    }
+  try {
+    const url = this.ipfsAHttp(uri);
+    console.log('Fetching metadatos desde:', url); // ← ver qué URL se usa
+    const res = await fetch(url);
+    const data = await res.json();
+    console.log('Metadatos recibidos:', data); // ← ver qué devuelve
+    const attr = (key: string) => data.attributes?.find((a: any) => a.trait_type === key)?.value || '';
+    return {
+      nombre:       attr('Estudiante'),
+      curso:        attr('Curso') || data.name || '',
+      institucion:  attr('Institución'),
+      fecha:        attr('Fecha Emisión'),
+      calificacion: attr('Calificación'),
+      imagen:       data.image || ''
+    };
+  } catch (e) {
+    console.error('Error fetchMetadatos:', e); // ← ver el error exacto
+    return { nombre: '', curso: '', institucion: '', fecha: '', calificacion: '', imagen: '' };
   }
+}
  
   ipfsAHttp(uri: string): string {
-  if (uri.startsWith('ipfs://')) return uri.replace('ipfs://', 'https://gateway.pinata.cloud/ipfs/');
-  if (uri.startsWith('bafk') || uri.startsWith('Qm')) return 'https://gateway.pinata.cloud/ipfs/' + uri;
+  // En localhost usar ipfs.io, en producción usar Pinata
+  const gateway = window.location.hostname === 'localhost' 
+    ? 'https://ipfs.io/ipfs/' 
+    : 'https://gateway.pinata.cloud/ipfs/';
+    
+  if (uri.startsWith('ipfs://')) return uri.replace('ipfs://', gateway);
+  if (uri.startsWith('bafk') || uri.startsWith('Qm')) return gateway + uri;
   return uri;
   }
  
